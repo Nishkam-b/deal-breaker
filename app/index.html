@@ -61,14 +61,54 @@ button{cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pastel{color:#111}
 
+/* ---------- site header (same as the website) ---------- */
+:root{--soft-line:#E6DFD3}
+html[data-theme="dark"]{--soft-line:#342C48}
+.site-head{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:2px solid var(--soft-line);padding-top:env(safe-area-inset-top);transition:background .3s}
+body.on-home .site-head{background:color-mix(in srgb,var(--home-bg) 88%,transparent);border-color:rgba(17,17,17,.15)}
+.head-in{width:100%;max-width:1120px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:16px;min-height:64px}
+@media (min-width:768px){.head-in{padding:0 32px}}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
+.logo-coin{width:36px;height:36px;border-radius:50%;background:var(--butter);border:var(--b);display:grid;place-items:center;font-family:var(--f-head);font-weight:800;color:#111;box-shadow:var(--sh-sm)}
+.logo-t{display:flex;flex-direction:column;line-height:1.05}
+.logo-t b{font-family:var(--f-head);font-weight:800;font-size:19px;letter-spacing:-.02em}
+.logo-t small{font-size:12px;font-weight:700;color:var(--muted)}
+.site-nav{display:none;gap:4px;margin-left:24px}
+.site-nav a{padding:8px 14px;border-radius:var(--pill);text-decoration:none;font-weight:700;font-size:15px}
+.site-nav a:hover{background:var(--surface)}
+.site-nav a[aria-current="page"]{background:var(--surface);box-shadow:inset 0 0 0 2px var(--line)}
+.head-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.head-cta{display:none;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:var(--pill);border:var(--b);background:var(--surface);font-family:var(--f-head);font-weight:700;text-decoration:none;box-shadow:var(--sh-sm)}
+.head-cta svg{width:18px;height:18px}
+.mnav{display:none;width:100%;max-width:1120px;margin:0 auto;padding:8px 16px 16px;border-top:2px solid var(--soft-line)}
+.mnav.open{display:block}
+.mnav a{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 4px;font-weight:700;text-decoration:none;border-bottom:1px solid var(--soft-line)}
+.mnav a[aria-current="page"]{color:var(--coral)}
+@media (min-width:900px){.site-nav{display:flex}.head-cta{display:inline-flex}.menu-btn,.mnav{display:none!important}}
+.iconbtn svg{width:20px;height:20px}
+
+/* ---------- motion: page transitions ---------- */
+@view-transition{navigation:auto}
+.site-head{view-transition-name:site-head}
+::view-transition-old(root){animation:vt-out .2s ease-in both}
+::view-transition-new(root){animation:vt-in .38s cubic-bezier(.2,.8,.2,1) both}
+::view-transition-group(site-head){animation-duration:.3s}
+@keyframes vt-out{to{opacity:0;transform:translateY(-10px) scale(.995)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(18px)}}
+.mnav.open{animation:drop .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}}
+.menu-btn svg{transition:transform .25s}
+.menu-btn[aria-expanded="true"] svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),::view-transition-group(*){animation:none!important}}
+
 /* ---------- layout ---------- */
 .shell{display:grid;grid-template-columns:1fr;min-height:100dvh}
-.app{width:100%;max-width:480px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px calc(var(--nav-h) + 40px + env(safe-area-inset-bottom));position:relative}
+.app{width:100%;max-width:480px;margin:0 auto;padding:14px 16px calc(var(--nav-h) + 40px + env(safe-area-inset-bottom));position:relative}
 .side{display:none}
 @media (min-width:1100px){
   .shell{grid-template-columns:1fr 480px 1fr;gap:28px;padding:0 28px}
   .app{max-width:480px}
-  .side{display:block;position:sticky;top:28px;align-self:start;margin-top:28px;max-width:340px}
+  .side{display:block;position:sticky;top:96px;align-self:start;margin-top:28px;max-width:340px}
   .side.left{justify-self:end}
   .side.right{justify-self:start}
 }
@@ -108,6 +148,7 @@ html[data-theme="dark"] .btn.dark{background:#F6F2FF;color:#111}
 .tiny{font-size:12.5px}
 .stack{display:grid;gap:14px}
 .stack>*{min-width:0}
+.app{overflow-x:clip}
 .row{display:flex;gap:10px;align-items:center}
 .between{justify-content:space-between}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -270,7 +311,11 @@ input[type=range]{width:100%;accent-color:#111;height:32px}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 34px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#111;color:#fff;border-radius:var(--pill);padding:12px 20px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:calc(100vw - 32px);text-align:center;border:2px solid #fff}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:90}
-.screen{animation:in .35s cubic-bezier(.2,.9,.3,1.1)}
+.screen{animation:in .38s cubic-bezier(.2,.9,.3,1.05)}
+#view[data-dir="fwd"] .screen{animation-name:in-fwd}
+#view[data-dir="back"] .screen{animation-name:in-back}
+@keyframes in-fwd{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes in-back{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
 @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .bob{animation:bob 3.2s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
@@ -285,13 +330,21 @@ input[type=range]{width:100%;accent-color:#111;height:32px}
 </style>
 </head>
 <body>
+<header class="site-head">
+  <div class="head-in">
+    <a class="logo" href="../" aria-label="Deal Breaker by Nishtek, website home"><span class="logo-coin" aria-hidden="true">₹</span><span class="logo-t"><b>Deal Breaker</b><small>by Nishtek</small></span></a>
+    <nav class="site-nav" aria-label="Website"><a href="../">Home</a><a href="./#home" aria-current="page">Calculator</a><a href="../templates/">Media kits</a><a href="../guides/">Guides</a><a href="../faq/">FAQ</a></nav>
+    <div class="head-actions">
+      <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch dark mode"></button>
+      <a class="head-cta" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to website</a>
+      <button class="iconbtn menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <nav class="mnav" id="mnav" aria-label="Website menu"><a href="../">← Website home</a><a href="./#home" aria-current="page">Calculator</a><a href="./#kit">Media kit builder</a><a href="../templates/">Media kit templates</a><a href="../guides/">Guides</a><a href="../faq/">FAQ</a></nav>
+</header>
 <div class="shell">
   <aside class="side left" aria-label="How it works" id="sideL"></aside>
   <main class="app" id="app">
-    <div class="topbar">
-      <a class="brand" href="../" aria-label="Deal Breaker by Nishtek, website home"><span class="dot" aria-hidden="true">₹</span><span class="bt">Deal Breaker<small>by Nishtek</small></span></a>
-      <div class="row" style="gap:8px"><a class="iconbtn" href="../guides/" aria-label="Guides for creators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg></a><button class="iconbtn" id="themeBtn" type="button" aria-label="Switch dark mode"></button></div>
-    </div>
     <div id="view" aria-live="polite"></div>
     <footer class="foot">
       <p><b class="head" style="font-size:17px">Deal Breaker by Nishtek</b></p>
@@ -546,6 +599,10 @@ function route() {
   const known = ['home', 'calc', 'result', 'reply', 'kit', 'saved'];
   const name = known.includes(r) ? r : 'home';
   const navKey = name === 'result' ? 'calc' : name;
+  const ORDER = ['home', 'calc', 'result', 'reply', 'kit', 'saved'];
+  view.dataset.dir = route.last == null ? '' : ORDER.indexOf(name) >= ORDER.indexOf(route.last) ? 'fwd' : 'back';
+  route.last = name;
+  $('#mnav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false);
   $('#nav').innerHTML = NAV.map(([k, t, ic]) => `<a href="#${k}" ${k === navKey ? 'aria-current="page"' : ''} aria-label="${t}">${ic}<span class="t">${t}</span></a>`).join('');
   document.body.classList.toggle('on-home', name === 'home');
   view.innerHTML = '';
@@ -594,7 +651,7 @@ function renderCalc() {
     <div id="stepBody"></div>
     <p class="errmsg" id="stepErr" role="alert"></p>
     <div class="wiz-nav">
-      ${s > 0 ? `<button class="btn back" type="button" data-act="back" aria-label="Back">${I.back}</button>` : ''}
+      <button class="btn back" type="button" data-act="back" aria-label="${s > 0 ? 'Previous question' : 'Back to home'}">${I.back}</button>
       <button class="btn ${s === STEPS.length - 1 ? 'coral' : 'dark'}" type="button" data-act="next">${s === STEPS.length - 1 ? 'Show my rate 🎉' : `Next ${I.arrow}`}</button>
     </div>
   </section>`;
@@ -725,7 +782,7 @@ function validateStep() {
 function next() {
   const err = validateStep();
   if (err) { const e = $('#stepErr'); e.textContent = err; const b = $('#stepBody'); b.classList.remove('shake'); void b.offsetWidth; if (!reduced()) b.classList.add('shake'); return; }
-  if (draft.step < STEPS.length - 1) { draft.step++; saveDraft(); renderCalc(); scrollTo({ top: 0 }); return; }
+  if (draft.step < STEPS.length - 1) { draft.step++; saveDraft(); view.dataset.dir = 'fwd'; renderCalc(); scrollTo({ top: 0 }); return; }
   current = compute(draft);
   history = [current, ...history.filter(h => h.id !== current.id)].slice(0, CONFIG.historySize);
   LS.set('crc_history', history);
@@ -1127,7 +1184,7 @@ document.addEventListener('click', e => {
     case 'viral': draft.ignoreViral = !draft.ignoreViral; saveDraft(); b.setAttribute('aria-checked', draft.ignoreViral); liveCalc(); break;
     case 'extra': draft.extras = draft.extras.includes(v) ? draft.extras.filter(x => x !== v) : [...draft.extras, v]; saveDraft(); b.setAttribute('aria-pressed', draft.extras.includes(v)); break;
     case 'next': next(); break;
-    case 'back': clearTimeout(next.t); if (draft.step > 0) { draft.step--; saveDraft(); renderCalc(); } break;
+    case 'back': clearTimeout(next.t); if (draft.step > 0) { draft.step--; saveDraft(); $('#view').dataset.dir = 'back'; renderCalc(); } else location.hash = 'home'; break;
     case 'recalc': draft = Object.assign(newDraft(), JSON.parse(JSON.stringify(current.draft)), { step: 0 }); saveDraft(); location.hash = 'calc'; break;
     case 'tone': reply.tone = v; LS.set('crc_reply', reply); $$('[data-act="tone"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v)); renderTpls(); break;
     case 'copyTpl': { const t = buildReplies(current).list.find(x => x[0] === v); copyText(t[2]); break; }
@@ -1180,6 +1237,8 @@ function applyTheme(t) {
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#15121D' : '#A78BFA';
 }
 applyTheme(LS.get('crc_theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#menuBtn').addEventListener('click', () => { const o = $('#mnav').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#mnav').classList.contains('open')) { $('#mnav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', false); $('#menuBtn').focus(); } });
 $('#themeBtn').addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; LS.set('crc_theme', t); applyTheme(t); });
 
 $('#sideL').innerHTML = `<div class="card pastel" style="background:var(--butter)"><h3>How it works</h3><ol>

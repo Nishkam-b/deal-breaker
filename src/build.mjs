@@ -23,6 +23,10 @@ const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>'
 };
+const slider = (label, per, inner, auto) => `<div class="slider" data-slider data-auto="${auto}" style="--per:${per}">
+    <div class="slider-track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${label}">${inner}</div>
+    <div class="slider-ctl"><button class="iconbtn" type="button" data-prev aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><div class="slider-bar" aria-hidden="true"><i></i></div><button class="slider-play" type="button">Pause ❚❚</button><button class="iconbtn" type="button" data-next aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  </div>`;
 const NAV = [['app/', 'Calculator', 'app'], ['templates/', 'Media kits', 'templates'], ['guides/', 'Guides', 'guides'], ['faq/', 'FAQ', 'faq']];
 
 function layout({ dir, title, desc, body, section, extraHead = '', kit = false }) {
@@ -70,7 +74,7 @@ ${extraHead}
       <button class="iconbtn menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Menu">${ICON.menu}</button>
     </div>
   </div>
-  <nav class="wrap mnav" id="mnav" aria-label="Mobile">${nav}<a href="${r}app/#calc">Calculate my rate →</a></nav>
+  <nav class="wrap mnav" id="mnav" aria-label="Mobile"><a href="${r}">Home</a>${nav}<a href="${r}app/#calc">Calculate my rate →</a></nav>
 </header>
 <main id="main">
 ${body(r)}
@@ -175,15 +179,14 @@ pages.push({ dir: '', section: 'home', kit: true,
 
 <section class="section band"><div class="wrap">
   <div class="section-head"><div><span class="kicker">12 free templates</span><h2>Media kits that look like you</h2><p>Four layouts, three looks each. Your stats fill in automatically.</p></div><a class="btn small" href="${r}templates/">See all templates</a></div>
-  <div class="tpl-grid">${['pop', 'peach', 'mint', 'editorial'].map(id => {
-    const t = DB.TEMPLATES.find(x => x.id === id);
+  ${slider('Media kit templates', 4, DB.TEMPLATES.map(t => { const id = t.id;
     return `<a class="tpl-card" href="${r}app/#kit?t=${id}" style="text-decoration:none"><div class="kit-box" data-kit="${id}" data-size="post" role="img" aria-label="${esc(t.name)} media kit template preview"></div><div class="tpl-meta"><span><b>${esc(t.name)}</b><small>${esc(t.tags.join(' · '))}</small></span></div></a>`;
-  }).join('')}</div>
+  }).join(''), 4200)}
 </div></section>
 
 <section class="section"><div class="wrap">
   <div class="section-head"><div><span class="kicker">Learn</span><h2>Guides every creator should read</h2><p>Short, practical and written for India: pricing, negotiation, contracts, GST and TDS, #ad rules and scams.</p></div><a class="btn small" href="${r}guides/">All ${GUIDES.length} guides</a></div>
-  <div class="grid g3">${GUIDES.slice(0, 6).map(g => guideCard(g, r)).join('')}</div>
+  ${slider('Creator guides', 3, GUIDES.map(g => guideCard(g, r)).join(''), 5200)}
 </div></section>
 
 <section class="section" style="padding-top:0"><div class="wrap">

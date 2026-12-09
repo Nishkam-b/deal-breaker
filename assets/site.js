@@ -23,6 +23,62 @@
   /* mobile menu */
   const mb = $('#menuBtn'), mn = $('#mnav');
   mb && mb.addEventListener('click', () => { const o = mn.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && mn && mn.classList.contains('open')) { mn.classList.remove('open'); mb.setAttribute('aria-expanded', false); mb.focus(); } });
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* scroll reveal: sections and cards ease in as they enter the screen */
+  if (!calm && 'IntersectionObserver' in window) {
+    const SEL = '.section-head, .card, .tpl-card, .step, .formula, .slider, .faq-list details, .cta-band .wrap, .article-head, .foot-grid > *';
+    const els = $$(SEL).filter(el => !el.closest('.hero') && !(el.parentElement && el.parentElement.closest(SEL)));
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const el = e.target; el.classList.add('rv-in'); io.unobserve(el);
+      setTimeout(() => { el.classList.remove('rv', 'rv-in'); el.style.removeProperty('--rv-d'); }, 1300);
+    }), { rootMargin: '0px 0px -6% 0px' });
+    document.documentElement.classList.add('rv-on');
+    els.forEach(el => {
+      const i = [...el.parentElement.children].filter(c => c.matches(SEL)).indexOf(el);
+      el.style.setProperty('--rv-d', Math.min(Math.max(i, 0), 5) * 80 + 'ms');
+      el.classList.add('rv'); io.observe(el);
+    });
+  }
+
+  /* sliders: swipe, arrows, keyboard, progress bar, gentle autoplay */
+  $$('[data-slider]').forEach(sl => {
+    const track = $('.slider-track', sl), bar = $('.slider-bar i', sl), prev = $('[data-prev]', sl), next = $('[data-next]', sl), play = $('.slider-play', sl);
+    const step = () => { const a = track.children[0], b = track.children[1]; return b ? b.offsetLeft - a.offsetLeft : track.clientWidth; };
+    const max = () => track.scrollWidth - track.clientWidth;
+    const paint = () => {
+      const m = max(), w = Math.max(12, track.clientWidth / track.scrollWidth * 100), x = m > 0 ? track.scrollLeft / m * (100 - w) : 0;
+      bar.style.setProperty('--w', w + '%'); bar.style.setProperty('--x', x + '%');
+      prev.disabled = track.scrollLeft < 4; next.disabled = false;
+    };
+    let want = null;
+    const go = dir => {
+      const st = step(), from = want == null ? track.scrollLeft : want;
+      let to = (Math.round(from / st) + dir) * st;
+      if (dir > 0 && from >= max() - 4) to = 0;
+      to = Math.max(0, Math.min(to, max()));
+      want = to; track.scrollTo({ left: to });
+      clearTimeout(go.t); go.t = setTimeout(() => { want = null; }, 700);
+    };
+    prev.addEventListener('click', () => { stop(true); go(-1); });
+    next.addEventListener('click', () => { stop(true); go(1); });
+    track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); stop(true); go(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); stop(true); go(-1); } });
+    track.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    addEventListener('resize', paint);
+    let timer = null, held = false, seen = false, userStopped = calm;
+    const label = () => { if (play) play.textContent = userStopped ? 'Play ▶' : 'Pause ❚❚'; };
+    function start() { if (userStopped || held || !seen || timer) return; timer = setInterval(() => go(1), +sl.dataset.auto || 4500); }
+    function stop(byUser) { clearInterval(timer); timer = null; if (byUser) { userStopped = true; label(); } }
+    play && play.addEventListener('click', () => { userStopped = !userStopped; label(); userStopped ? stop() : start(); });
+    ['pointerenter', 'focusin', 'touchstart'].forEach(ev => sl.addEventListener(ev, () => { held = true; stop(); }, { passive: true }));
+    ['pointerleave', 'focusout'].forEach(ev => sl.addEventListener(ev, () => { held = false; start(); }));
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; seen ? start() : stop(); }, { threshold: .35 }).observe(sl);
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    label(); paint();
+  });
 
   /* copy buttons on message scripts */
   document.addEventListener('click', async e => {
