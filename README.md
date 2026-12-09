@@ -1,22 +1,30 @@
-# Deal Breaker · Creator Rate Calculator
+# Deal Breaker by Nishtek
 
 Live: https://nishtek.in/deal-breaker/
 
-A free, app-like tool for Indian Instagram and YouTube creators:
+Free tools and plain-language guides that help Indian Instagram and YouTube creators price brand deals, reply to brands and send a media kit. No sign-up, no backend, no tracking: everything stays in the browser.
 
-1. **Calculate a fair brand-deal price** in ₹ (7-step wizard, one question per screen)
-2. **Reply to brands** with ready English / Hinglish messages
-3. **Make a media kit** in 4 designs and download it as PNG or PDF
+## What's on the site
+| Path | What it is |
+|---|---|
+| `/` | Landing page |
+| `/app/` | The tool: rate calculator, reply to brand, media kit builder, saved |
+| `/templates/` | Gallery of 12 media kit templates (4 layouts × 3 looks, 3 sizes) |
+| `/guides/` | 10 guides: pricing, negotiation, deal checklist, usage rights, GST & TDS, #ad rules, media kits, pitching, scams, glossary |
+| `/faq/`, `/terms/`, `/privacy/` | FAQ and legal pages |
 
-No sign-up, no backend, no tracking. Everything stays in the browser (localStorage). It never scrapes Instagram or YouTube.
+Media kits export as PNG, JPG, WebP, PDF, A4 print PDF, share sheet, clipboard image, and a `.json` backup that can be restored.
 
-## Files
-- `index.html`: the whole app (HTML, CSS and JS inline)
-- `sw.js`: optional offline cache. Bump `VERSION` after each change.
+## Editing
+- **Tool:** edit `app/index.html` directly. Rate numbers live in the `CONFIG` object at the top of its script.
+- **Templates:** `assets/shared.js` (`TEMPLATES`, `kitHTML`) and `assets/kit.css`.
+- **Site pages:** content is in `src/build.mjs` (landing, templates, FAQ, legal) and `src/guides.mjs` (guides). After editing, run:
 
-## Tuning the rates
-All numbers live in the `CONFIG` object at the top of the script in `index.html`:
-CPM per platform, niche, engagement, audience and deliverable multipliers, add-on percentages, the ₹1,500 floor, and the 0.8×–1.25× range rounded to ₹500.
+```
+node src/build.mjs
+```
+
+That regenerates every page, `sitemap.xml` and `sw.js` (with a new cache version, so returning visitors get the update). Commit the generated files.
 
 ## Libraries
 html2canvas and jsPDF (MIT, from cdnjs, loaded only on export). Fonts: Bricolage Grotesque and Plus Jakarta Sans (SIL OFL, via Fontsource on jsDelivr).

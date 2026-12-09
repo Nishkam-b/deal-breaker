@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nishtek.in/deal-breaker/sitemap.xml

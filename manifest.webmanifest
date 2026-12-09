@@ -1,0 +1,18 @@
+{
+  "name": "Deal Breaker by Nishtek",
+  "short_name": "Deal Breaker",
+  "start_url": "./app/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F2EA",
+  "theme_color": "#A78BFA",
+  "description": "Know what to charge brands. Free rate calculator and media kit maker for Indian creators.",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
