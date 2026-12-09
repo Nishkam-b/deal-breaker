@@ -224,6 +224,16 @@ html[data-theme="dark"] .opt[aria-pressed="true"]{outline-color:#F6F2FF}
 .modecards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .modecards .opt{flex-direction:column;align-items:flex-start;min-height:120px;gap:8px}
 .modecards .opt .tt{font-size:18px}
+.shot-cta{display:flex;align-items:center;gap:12px;padding:14px 16px;border:2px dashed var(--line);border-radius:var(--r-md);background:var(--surface);width:100%;text-align:left;cursor:pointer;font-weight:700}
+.shot-cta .em{font-size:24px}
+.shot-cta small{display:block;font-weight:600;color:var(--muted);font-size:12.5px}
+.shot-row{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start}
+.shot-row img{width:64px;height:112px;object-fit:cover;object-position:top;border:2px solid var(--line);border-radius:10px}
+.shot-row .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.shot-row label,.shot .field label{font-size:12.5px;font-weight:700}
+.shot-row .input{min-height:44px;padding:8px 10px;font-size:15px}
+.spin{width:20px;height:20px;flex:none;border:3px solid var(--soft-line);border-top-color:var(--coral);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .linkbtn{background:none;border:0;padding:10px 4px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px}
 .post{display:grid;grid-template-columns:28px 1fr 1fr 1fr 40px;gap:8px;align-items:end;padding:12px;border:var(--b);border-radius:var(--r-md);background:var(--surface);box-shadow:var(--sh-sm)}
 .post.viral{background:repeating-linear-gradient(-45deg,var(--butter) 0 10px,#FFF7D6 10px 20px);color:#111}
@@ -641,6 +651,7 @@ function renderHome() {
 
 /* ============================ CALCULATOR ============================ */
 function renderCalc() {
+  if (shot && !shot.busy) shot = null;
   const s = draft.step, key = STEPS[s];
   const pct = Math.round((s + 1) / STEPS.length * 100);
   view.innerHTML = `<section>
@@ -678,12 +689,16 @@ const STEP = {
       <label class="sr" for="fol">Followers</label>
       <input class="bignum" id="fol" inputmode="decimal" autocomplete="off" placeholder="10K" value="${esc(draft.followers)}" data-bind="followers">
       <p class="parsed" id="folOut"></p>
+      <div style="text-align:center"><button type="button" class="linkbtn" data-act="shot" data-val="followers">📸 Read it from a profile screenshot</button></div>
+      <div id="shotBox"></div>
       <div class="chips" style="justify-content:center;margin-top:12px">${['5K', '10K', '50K', '100K', '500K'].map(v => `<button type="button" class="chip" data-act="preset" data-val="${v}" aria-pressed="${draft.followers === v}">${v}</button>`).join('')}</div>`;
     showParsed();
   },
   perf(el) {
     const P = CONFIG.platforms[draft.platform];
     el.innerHTML = `<h2 class="q">Recent performance</h2><p class="qsub">Brands pay for views. Pick how you want to add them.</p>
+      <button type="button" class="shot-cta" data-act="shot" data-val="perf"><span class="em" aria-hidden="true">📸</span><span>Fill from screenshots<small>Pick Insights screenshots of your last few ${draft.platform === 'yt_long' ? 'videos' : draft.platform === 'yt_short' ? 'Shorts' : 'reels'}. We read the numbers on your phone, nothing is uploaded.</small></span></button>
+      <div id="shotBox"></div>
       <div class="modecards">
         ${optCard('mode', 'known', draft.mode === 'known', '🧠', 'I know my averages', 'Type 3 numbers', 'lilac')}
         ${optCard('mode', 'calc', draft.mode === 'calc', '🧮', 'Calculate for me', 'Add your last posts', 'butter')}
@@ -872,6 +887,139 @@ function emptyState(title, sub, href, cta) {
 }
 
 /* ============================ REPLY ============================ */
+/* ============================ SCREENSHOT READER ============================
+   Reads numbers from Instagram / YouTube screenshots with Tesseract.js
+   (open-source OCR, Apache-2.0). The image is read on this device: only the
+   OCR program and its English language file are downloaded (once, then cached). */
+const OCR_LIB = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let ocrWorker = null, shot = null; // shot = { target, items:[{url,f,v,l,c,found}], followers, busy, msg }
+const NUM_RE = /(\d{1,3}(?:,\d{2,3})+|\d+(?:\.\d+)?)\s?(k|m|l|lakh|cr)?\b/gi;
+function numsIn(line) {
+  const out = []; let m; NUM_RE.lastIndex = 0;
+  while ((m = NUM_RE.exec(line))) {
+    const n = parseNum(m[1].replace(/,/g, '') + (m[2] || ''));
+    if (isFinite(n) && n > 0) out.push({ n, i: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+function readStats(text) {
+  // OCR text → { followers, views, likes, comments } (missing ones are null)
+  const lines = text.split(/\n+/).map(l => l.replace(/[|©®°•·]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const res = { followers: null, views: null, likes: null, comments: null };
+  const KEYS = {
+    followers: /\b(followers|subscribers|subs)\b/i,
+    views: /\b(views|plays|video views)\b/i,
+    likes: /\b(likes)\b/i,
+    comments: /\b(comments)\b/i
+  };
+  // Instagram profile header: numbers on one line, "posts followers following" on the next
+  lines.forEach((l, i) => {
+    if (/posts?/i.test(l) && /followers/i.test(l) && /following/i.test(l)) {
+      const here = numsIn(l), prev = i ? numsIn(lines[i - 1]) : [];
+      const ns = here.length >= 3 ? here : prev.length >= 3 ? prev : null;
+      if (ns) res.followers = ns[1].n;
+    }
+  });
+  const totalI = lines.findIndex(l => /total (followers|subscribers)/i.test(l));
+  for (const [k, re] of Object.entries(KEYS)) {
+    if (res[k] != null) continue;
+    const order = lines.map((_, i) => i);
+    if (k === 'followers' && totalI > -1) order.unshift(totalI);
+    for (const i of order) {
+      if (res[k] != null) break;
+      const l = lines[i], m = l.match(re); if (!m) continue;
+      if (k === 'followers' && /following|non-?followers|from followers/i.test(l) && !/total followers/i.test(l)) continue;
+      if (k === 'views' && /\b(profile|story|stories)\b/i.test(l)) continue;
+      const ns = numsIn(l);
+      // label then number (Insights lists) or number then label ("48.2K followers")
+      // the number closest to the label wins; numbers after a 'last N days' phrase are periods, not stats
+      const near = ns.filter(x => !/^\s*(days?|hours?|months?|min)/i.test(l.slice(x.end)) && !/[+-]\s*$/.test(l.slice(0, x.i)))
+        .sort((a, b) => Math.min(Math.abs(a.i - m.index - m[0].length), Math.abs(a.end - m.index)) - Math.min(Math.abs(b.i - m.index - m[0].length), Math.abs(b.end - m.index)))[0];
+      // label alone on its line: take a neighbouring line that is just a number
+      const bare = j => j >= 0 && j < lines.length && /^[\d.,\s]+(k|m|l|lakh|cr)?$/i.test(lines[j]) ? numsIn(lines[j])[0] : null;
+      const pick = near || (ns.length ? null : bare(i + 1) || bare(i - 1));
+      if (pick && !(pick.n > 1900 && pick.n < 2100 && !/,|k|m/i.test(l))) res[k] = pick.n; // skip years like 2025
+    }
+  }
+  return res;
+}
+async function prepImage(file) {
+  // grayscale, invert dark-mode screenshots, upscale small ones: OCR reads dark text on white best
+  const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); });
+  const k = img.width < 1000 ? 1000 / img.width : img.width > 2200 ? 2200 / img.width : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let sum = 0;
+  for (let i = 0; i < p.length; i += 4) { const g = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114; p[i] = p[i + 1] = p[i + 2] = g; sum += g; }
+  if (sum / (p.length / 4) < 110) for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+  x.putImageData(d, 0, 0);
+  return { canvas: c, url: img.src };
+}
+async function ocrWorkerGet(onProgress) {
+  if (ocrWorker) return ocrWorker;
+  await loadScript(OCR_LIB);
+  ocrWorker = await Tesseract.createWorker('eng', 1, { logger: m => m.status === 'recognizing text' && onProgress && onProgress(m.progress) });
+  return ocrWorker;
+}
+function startShot(target) {
+  let inp = $('#shotIn');
+  if (!inp) { inp = document.createElement('input'); inp.type = 'file'; inp.id = 'shotIn'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp); inp.addEventListener('change', onShots); }
+  inp.multiple = target === 'perf'; inp.dataset.target = target; inp.value = ''; inp.click();
+}
+async function onShots(e) {
+  const files = [...e.target.files].slice(0, CONFIG.maxPosts); if (!files.length) return;
+  const target = e.target.dataset.target;
+  shot = { target, items: [], followers: '', busy: true, msg: 'Loading the screenshot reader (first time only)…' };
+  paintShot();
+  try {
+    for (let i = 0; i < files.length; i++) {
+      shot.msg = `Reading screenshot ${i + 1} of ${files.length}…`; paintShot();
+      const { canvas, url } = await prepImage(files[i]);
+      const w = await ocrWorkerGet(p => { shot.msg = `Reading screenshot ${i + 1} of ${files.length}… ${Math.round(p * 100)}%`; paintShot(true); });
+      const { data } = await w.recognize(canvas);
+      const s = readStats(data.text || '');
+      if (s.followers && !shot.followers) shot.followers = plain(s.followers);
+      shot.items.push({ url, v: s.views ? plain(s.views) : '', l: s.likes ? plain(s.likes) : '', c: s.comments ? plain(s.comments) : '', found: !!(s.views || s.likes || s.comments || s.followers) });
+    }
+    shot.busy = false;
+    const any = shot.followers || shot.items.some(x => x.found);
+    shot.msg = any ? 'Check the numbers below. Fix anything we read wrong, then tap “Use these numbers”.'
+      : 'We couldn’t find numbers in this screenshot. Try the Insights screen of a reel (or your profile page for followers), or type them in.';
+  } catch (err) {
+    console.error(err);
+    shot.busy = false; shot.msg = 'Couldn’t load the screenshot reader. Check your internet and try again, or type the numbers.';
+  }
+  paintShot();
+}
+function paintShot(onlyMsg) {
+  const box = $('#shotBox'); if (!box || !shot) return;
+  if (onlyMsg && $('#shotMsg')) { $('#shotMsg').textContent = shot.msg; return; }
+  const perf = shot.target === 'perf';
+  const fld = (id, lab, val, bind) => `<div><label for="${id}">${lab}</label><input class="input" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(val)}" data-shot="${bind}"></div>`;
+  box.innerHTML = `<div class="card stack shot" style="gap:12px">
+    <div class="row" style="gap:10px;align-items:flex-start">${shot.busy ? '<span class="spin" aria-hidden="true"></span>' : '<span aria-hidden="true" style="font-size:20px">📸</span>'}<p class="small" id="shotMsg" role="status" style="font-weight:700">${esc(shot.msg)}</p></div>
+    ${shot.busy ? '' : `
+    ${(!perf || shot.followers) ? `<div class="field">${fld('shot_f', draft.platform?.startsWith('yt') ? 'Subscribers' : 'Followers', shot.followers, 'followers')}</div>` : ''}
+    ${perf ? shot.items.map((it, i) => `<div class="shot-row"><img src="${it.url}" alt="Screenshot ${i + 1}"><div class="pgrid">${fld('shot_v' + i, 'Views', it.v, i + '.v')}${fld('shot_l' + i, 'Likes', it.l, i + '.l')}${fld('shot_c' + i, 'Comments', it.c, i + '.c')}</div></div>`).join('') : ''}
+    <div class="row" style="gap:8px"><button type="button" class="btn dark small" data-act="shotUse">Use these numbers</button><button type="button" class="btn small" data-act="shotCancel">Cancel</button></div>
+    <p class="tiny muted">🔒 Read on your phone. Your screenshot is never uploaded.</p>`}
+  </div>`;
+}
+function useShot() {
+  if (!shot) return;
+  if (num(shot.followers)) draft.followers = shot.followers;
+  if (shot.target === 'perf') {
+    const got = shot.items.filter(it => num(it.v)).map(it => ({ v: it.v, l: it.l, c: it.c }));
+    if (got.length) {
+      draft.mode = 'calc';
+      const kept = draft.posts.filter(p => num(p.v));
+      draft.posts = kept.concat(got).slice(0, CONFIG.maxPosts);
+      while (draft.posts.length < 3) draft.posts.push({ v: '', l: '', c: '' });
+    }
+    saveDraft(); shot = null; renderCalc(); toast(got.length ? `Added ${got.length} post${got.length > 1 ? 's' : ''} from your screenshots ✨` : 'Followers updated ✨');
+  } else { saveDraft(); shot = null; renderCalc(); toast('Followers filled in ✨'); }
+}
+
 /* ======================= DEAL LOGIC (shared) =======================
    Everything that talks about money reads from here, so the result screen,
    the brand replies and the media kit always agree with each other.
@@ -1302,6 +1450,9 @@ document.addEventListener('click', e => {
     }
     case 'preset': draft.followers = v; saveDraft(); $('#fol').value = v; $$('[data-act="preset"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v)); showParsed(); $('#stepErr').textContent = ''; break;
     case 'mode': draft.mode = v; saveDraft(); $$('[data-act="mode"].opt').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v)); $('#stepErr').textContent = ''; perfBody(); break;
+    case 'shot': startShot(v); break;
+    case 'shotUse': useShot(); break;
+    case 'shotCancel': shot = null; $('#shotBox').innerHTML = ''; break;
     case 'addPost': if (draft.posts.length < CONFIG.maxPosts) { draft.posts.push({ v: '', l: '', c: '' }); saveDraft(); perfBody(); $(`#p${draft.posts.length - 1}v`)?.focus(); } break;
     case 'delPost': if (draft.posts.length > 1) { draft.posts.splice(+v, 1); saveDraft(); perfBody(); } break;
     case 'viral': draft.ignoreViral = !draft.ignoreViral; saveDraft(); b.setAttribute('aria-checked', draft.ignoreViral); liveCalc(); break;
@@ -1337,6 +1488,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.dataset.shot && shot) {
+    const [a, b2] = t.dataset.shot.split('.');
+    if (a === 'followers') shot.followers = t.value; else shot.items[+a][b2] = t.value;
+    return;
+  }
   if (t.dataset.bind) {
     t.classList.remove('err');
     const path = t.dataset.bind.split('.');

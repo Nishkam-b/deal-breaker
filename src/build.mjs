@@ -117,6 +117,7 @@ function readTime(html) { return Math.max(2, Math.round(html.replace(/<[^>]+>/g,
 
 const FAQ = [
   ['Is Deal Breaker really free?', 'Yes. No sign-up, no paid plan, no ads. It is a free tool by Nishtek for Indian creators.'],
+  ['Can it read my numbers from a screenshot?', 'Yes. In the calculator, tap “Fill from screenshots” and pick Insights screenshots of your recent reels or videos, or your profile page for followers. The numbers are read on your phone with open-source text recognition and you check them before they are used. Your screenshots are never uploaded. We don’t log in to or scrape Instagram or YouTube.'],
   ['Where is my data stored?', 'Only in your own browser (localStorage) on this device. We have no server or database, so we never see your numbers, photo or media kit. Clearing your browser data deletes it.'],
   ['How accurate is the price?', 'It is an informed starting point, not a guaranteed market rate. It uses your average views, engagement, niche, audience location and what the brand wants. Real deals vary, so use the range to negotiate confidently.'],
   ['Do you connect to my Instagram or YouTube?', 'No. We never ask for your login and never scrape your account. You type your numbers yourself, from Instagram Insights or YouTube Studio.'],
@@ -338,9 +339,9 @@ legal('terms', 'Terms & conditions', 'Terms for using Deal Breaker by Nishtek, a
 <h2>5. Templates and exports</h2>
 <p>You may use the media kit templates and the files you export for your own creator work, including sending them to brands and agencies, free of charge. Exported kits include a small "Made with Deal Breaker by Nishtek" credit. You may not resell the templates, or copy the website, its design or its code to offer as your own product.</p>
 <h2>6. Our content</h2>
-<p>The website’s design, text, illustrations (including the "Paisa" mascot), guides and code belong to Nishtek, except open-source libraries and fonts, which remain under their own licences (html2canvas and jsPDF under the MIT licence; Bricolage Grotesque and Plus Jakarta Sans under the SIL Open Font License).</p>
+<p>The website’s design, text, illustrations (including the "Paisa" mascot), guides and code belong to Nishtek, except open-source libraries and fonts, which remain under their own licences (html2canvas and jsPDF under the MIT licence; Tesseract.js under the Apache 2.0 licence; Bricolage Grotesque and Plus Jakarta Sans under the SIL Open Font License).</p>
 <h2>7. Third-party services</h2>
-<p>To load fonts and export tools, your browser downloads files from public content delivery networks (jsDelivr and cdnjs). The website is hosted on GitHub Pages. These services have their own terms and privacy policies. Links to other websites are provided for convenience; we are not responsible for their content.</p>
+<p>To load fonts, export tools and the screenshot reader, your browser downloads files from public content delivery networks (jsDelivr and cdnjs). The website is hosted on GitHub Pages. These services have their own terms and privacy policies. Links to other websites are provided for convenience; we are not responsible for their content.</p>
 <h2>8. No warranty</h2>
 <p>Deal Breaker is provided "as is" and "as available", without warranties of any kind. We try to keep it accurate and working, but we don’t guarantee it will be error-free, always available, or that the information is complete or up to date. Laws and platform rules change.</p>
 <h2>9. Limitation of liability</h2>
@@ -363,13 +364,13 @@ legal('privacy', 'Privacy policy', 'Deal Breaker has no accounts, no server and 
 <li>your media kit details, including the photo you choose (resized on your device);</li>
 <li>reply settings, checklist ticks and your light/dark preference.</li>
 </ul>
-<p>Photos are processed entirely in your browser. Exported files (PNG, JPG, WebP, PDF, JSON) are created on your device and saved where you choose.</p>
+<p>Photos are processed entirely in your browser. If you use “Fill from screenshots”, your Instagram or YouTube screenshots are read on your device by Tesseract.js, an open-source text-reading program. The screenshots are never uploaded and are not saved; only the numbers you confirm are kept. Exported files (PNG, JPG, WebP, PDF, JSON) are created on your device and saved where you choose.</p>
 <h2>How to delete your data</h2>
 <p>Open <a href="${r}app/#saved">Saved</a> and tap "Clear all my data", or clear this website’s data in your browser settings. Because nothing is stored on our side, there is nothing else to delete.</p>
 <h2>Third parties your browser talks to</h2>
 <ul>
 <li><strong>GitHub Pages</strong> hosts the website. Like any web host, it may process your IP address and basic request information to deliver the pages and keep them secure.</li>
-<li><strong>jsDelivr</strong> delivers the fonts, and <strong>cdnjs (Cloudflare)</strong> delivers the export tools when you download a media kit. They receive standard request information, such as your IP address, to serve these files.</li>
+<li><strong>jsDelivr</strong> delivers the fonts and, only if you use “Fill from screenshots”, the text-reading program and its English language file (your screenshots are not sent), and <strong>cdnjs (Cloudflare)</strong> delivers the export tools when you download a media kit. They receive standard request information, such as your IP address, to serve these files.</li>
 </ul>
 <p>These providers have their own privacy policies.</p>
 <h2>Your Instagram and YouTube accounts</h2>
