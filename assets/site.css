@@ -113,7 +113,7 @@ a.card:hover{transform:translate(-2px,-3px);box-shadow:6px 7px 0 var(--sh-c)}
 .mock .why-mini span{background:#fff;border:2px solid #14111A;border-radius:var(--pill);padding:3px 10px;font-weight:700;font-size:12.5px}
 .mock .msg{position:relative;margin:var(--s4) 0 0 auto;width:82%;background:var(--surface);border:var(--b);border-radius:var(--r-lg) var(--r-lg) 6px var(--r-lg);box-shadow:var(--sh);padding:var(--s3) var(--s4);font-size:var(--fs-sm)}
 .mock .msg b{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.mock .sticker{position:absolute;width:92px;top:-46px;right:-8px;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.12))}
+.mock .sticker{position:absolute;z-index:2;width:92px;top:-46px;right:-8px;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.12))}
 @media (min-width:960px){.mock .sticker{width:104px;right:-28px}}
 
 /* ---------- feature + step cards ---------- */
