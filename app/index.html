@@ -820,14 +820,29 @@ function renderResult() {
     <h2 style="font-size:28px;margin-top:6px">Why this price?</h2>
     <div class="why">${why.map(([ic, t, mv, d, c]) => `<div class="card pastel lift" style="background:var(--${c})"><span class="ic" aria-hidden="true">${ic}</span><div><div class="tt">${esc(t)}</div><div class="small" style="font-weight:600">${esc(d)}</div></div><span class="m">${mv}</span></div>`).join('')}</div>
     <p class="tiny muted">Formula: views value × niche × engagement × audience × deliverable × (1 + extras), then a ${Math.round(CONFIG.range.low * 100)}%–${Math.round(CONFIG.range.high * 100)}% range, rounded to ₹${CONFIG.roundTo}. It’s a smart starting point, not a rule.</p>
+    <div class="card stack" style="gap:10px">
+      <div class="field"><label for="xoffer"><b>Brand already offered a price?</b> <span class="muted">(optional)</span></label><input class="input" id="xoffer" inputmode="decimal" placeholder="e.g. 12K or 12000" value="${esc(reply.offer)}" data-rbind="offer" autocomplete="off"></div>
+      <div id="xverdict" class="small" style="font-weight:700"></div>
+    </div>
     <div class="actions">
-      <a class="btn dark block" href="#reply">${I.chat} Copy reply for brand</a>
-      <a class="btn coral block" href="#kit">${I.kit} Make media kit</a>
+      <a class="btn dark block" href="#reply">${I.chat} Write my reply to the brand</a>
+      <button class="btn coral block" type="button" data-act="quickKit">${I.kit} 1-click media kit (PNG)</button>
+      <a class="btn block" href="#kit">${I.kit} Customise media kit</a>
       <button class="btn block" type="button" data-act="recalc">${I.redo} Recalculate</button>
     </div>
   </section>`;
+  paintVerdict();
   countUp();
   if (!LS.get('crc_confetti', false)) { LS.set('crc_confetti', true); confetti(); }
+}
+function paintVerdict() {
+  const el = $('#xverdict'); if (!el || !current) return;
+  const o = num(reply.offer);
+  if (!reply.offer.trim()) { el.innerHTML = ''; el.style.cssText = 'font-weight:700'; return; }
+  if (!o) { el.innerHTML = '<span class="errmsg">Number samajh nahi aaya — try 12K or 12000</span>'; return; }
+  const p = dealPlan(current, o);
+  el.innerHTML = esc(p.verdict) + (p.zone === 'fair' || p.zone === 'low' ? ' Suggested counter: <b>' + inr(p.counter) + '</b>.' : '') + (p.fit && p.zone !== 'above' && p.zone !== 'fair' ? ' For ' + inr(o) + ' you could do ' + (/^[0-9]/.test(p.fit.label) ? '' : 'a ') + esc(p.fit.label.toLowerCase()) + '.' : '');
+  el.style.cssText = 'font-weight:700;padding:10px 12px;border:2px solid #111;border-radius:14px;color:#111;background:' + ZONE_STYLE[p.zone];
 }
 function countUp() {
   const els = $$('[data-count]');
@@ -857,60 +872,168 @@ function emptyState(title, sub, href, cta) {
 }
 
 /* ============================ REPLY ============================ */
+/* ======================= DEAL LOGIC (shared) =======================
+   Everything that talks about money reads from here, so the result screen,
+   the brand replies and the media kit always agree with each other.
+   Rules: never counter below the brand's offer, never call an offer "too low"
+   if it is at or above your minimum, never quote below your minimum. */
+const ceilTo = n => Math.ceil(n / CONFIG.roundTo) * CONFIG.roundTo;
+function packages(r) {
+  // same formula, same inputs, every deliverable on this platform
+  return CONFIG.deliverables[r.platform].map(D => {
+    const p = D.id === r.deliverable ? r : compute(Object.assign({}, r.draft, { deliverable: D.id }));
+    return { id: D.id, label: D.label, low: p.low, high: p.high, current: D.id === r.deliverable };
+  });
+}
+function dealPlan(r, offer) {
+  const L = r.low, H = r.high, mid = Math.min(H, Math.max(L, round(r.mid)));
+  const o = offer > 0 ? offer : 0;
+  // the biggest other package the offer can pay for (to suggest a smaller scope)
+  const fit = o ? packages(r).filter(p => !p.current && p.low <= o).sort((a, b) => b.low - a.low)[0] || null : null;
+  if (!o) return { zone: 'none', o, L, H, counter: mid, fit: null, rec: 'first',
+    verdict: '' };
+  if (o >= H) return { zone: 'above', o, L, H, counter: o, fit, rec: 'accept',
+    verdict: o > H ? '🎉 Above your quote of ' + inr(H) + '. Accept it, no counter needed.' : '🎉 That’s exactly your quote. Accept it.' };
+  if (o >= L) return { zone: 'fair', o, L, H, counter: Math.min(H, Math.max(ceilTo((o + H) / 2), o + CONFIG.roundTo)), fit, rec: 'counter',
+    verdict: '👍 Inside your fair range (' + inr(L) + ' – ' + inr(H) + '). Accepting is fine; a small counter usually works.' };
+  if (o >= L * 0.75) return { zone: 'low', o, L, H, counter: Math.max(L, mid), fit, rec: 'counter',
+    verdict: '⚠️ Below your minimum of ' + inr(L) + '. Counter, or offer a smaller deliverable.' };
+  return { zone: 'tooLow', o, L, H, counter: L, fit, rec: fit ? 'scope' : 'no',
+    verdict: '🛑 Far below your minimum of ' + inr(L) + '. ' + (fit ? 'Offer a smaller deliverable, or say no politely.' : 'Saying no politely is totally okay.') };
+}
+const ZONE_STYLE = { above: 'var(--lime)', fair: 'var(--mint)', low: 'var(--butter)', tooLow: 'var(--pink)' };
+
+/* ============================ REPLY ============================ */
 function buildReplies(r) {
   const br = reply.brand.trim(), offer = num(reply.offer);
+  const plan = dealPlan(r, offer), o = plan.o;
   const handle = kit.handle ? '@' + kit.handle.replace(/^@/, '') : '';
   const del = label.del(r), plat = label.platform(r);
   const stats = `${compact(r.followers)} ${r.platform.startsWith('yt') ? 'subscribers' : 'followers'}, ~${compact(r.views)} avg views${r.er != null ? `, ${r.er.toFixed(1)}% engagement` : ''}`;
   const ex = CONFIG.extras.filter(e => r.extras.includes(e.id)).map(e => e.label.toLowerCase());
-  const counter = Math.min(r.high, Math.max(round(r.mid), offer ? round((offer + r.high) / 2) : 0, r.low));
-  const alt = r.platform === 'ig_reel' ? (r.deliverable === 'reel_story' ? 'just the reel without stories' : 'stories instead of a reel') : 'a shorter integration';
-  const hiEn = br ? `Hi ${br} team!` : 'Hi there!', hiHi = br ? `Hi ${br} team!` : 'Hi!';
-  const T = {
-    en: [
-      ['first', '1. First reply', `${hiEn} Thanks for reaching out 🙌 I'd love to work on this.
+  const hi = br ? `Hi ${br} team!` : 'Hi there!', hiH = br ? `Hi ${br} team!` : 'Hi!';
+  const kitLine = kit.name ? '\nI’ve attached my media kit for reference.' : '';
+  const kitLineH = kit.name ? '\nMera media kit attach kar diya hai.' : '';
+  const terms = 'Payment: 50% advance, rest within 30 days of posting.';
+  const termsH = 'Payment: 50% advance, baaki posting ke 30 din ke andar.';
+  const fitLbl = plan.fit ? (/^[0-9]/.test(plan.fit.label) ? '' : 'a ') + plan.fit.label.toLowerCase() : '';
+  const fitLblH = plan.fit ? plan.fit.label.toLowerCase() : '';
+  const M = {
+    en: {
+      first: ['Your first reply', `${hi} Thanks for reaching out 🙌 I'd love to work on this.
 
 For ${del} on ${plat}${handle ? ` (${handle})` : ''}, my rate is ${inr(r.high)}.
-My recent numbers: ${stats}.
+My recent numbers: ${stats}.${kitLine}
 
 ${ex.length ? `This includes ${ex.join(', ')}. ` : 'Ad usage rights and exclusivity are charged separately. '}It includes 1 round of revisions.
 
 Could you share the brief, timeline and payment terms? Looking forward to it!`],
-      ['counter', '2. Counter-offer', `Thanks for the offer${offer ? ` of ${inr(offer)}` : ''}! I really like the brand and want to make this work.
+      accept: [o > r.high ? 'Accept their offer' : 'Accept and lock it in', `${hi} Thanks for the offer of ${inr(o)} for ${del} 🙌 That works for me.
 
-Based on my recent performance (${stats}), the best I can do is ${inr(counter)}.
+To lock it in, could you confirm:
+• Deliverables and posting date
+• 1 round of revisions included
+• Usage: ${ex.length ? ex.join(', ') + ', as discussed' : 'organic on my page only (ads are charged separately)'}
+• ${terms}
 
-If budget is tight, I'm happy to adjust the scope — for example ${alt} — to fit. Let me know what works for you!`],
-      ['no', '3. Saying no politely', `Thank you so much for thinking of me 🙏
+Send over the brief and I’ll get started!`],
+      counter: [plan.zone === 'none' ? 'Counter (if they come back lower)' : 'Counter-offer', plan.zone === 'none'
+        ? `Thanks for getting back to me! I really like the brand and want to make this work.
 
-${offer ? `Unfortunately ${inr(offer)} doesn't work for me right now — ` : 'Unfortunately this budget doesn’t work for me right now — '}my minimum for ${del} is ${inr(r.low)}.
+Based on my recent performance (${stats}), the best I can do for ${del} is ${inr(plan.counter)}.
 
-If the budget opens up in a future campaign, I'd love to collaborate. Wishing you all the best with the launch!`]
-    ],
-    hi: [
-      ['first', '1. First reply', `${hiHi} Reach out karne ke liye thanks 🙌 Collab mein pakka interest hai.
+If budget is tight, I’m happy to adjust the scope to fit. Let me know what works!`
+        : plan.zone === 'fair'
+          ? `Thanks for the offer of ${inr(o)}! I really like the brand and want to make this work.
+
+Given my recent numbers (${stats}) and what’s included, could we close at ${inr(plan.counter)} for ${del}? If that works, I can start right away.`
+          : `Thanks for the offer of ${inr(o)}! I really like the brand and want to make this work.
+
+For ${del}, my minimum is ${inr(r.low)}, so ${inr(o)} doesn’t quite work. Based on my recent numbers (${stats}), I can do it for ${inr(plan.counter)}.${plan.fit ? `
+
+If ${inr(o)} is the fixed budget, I can do ${fitLbl} for that instead.` : ''}
+
+Let me know what works for you!`],
+      scope: ['Offer a smaller deliverable', `${hi} Thanks for the offer of ${inr(o)}!
+
+For ${del} my rate starts at ${inr(r.low)}, but for ${inr(o)} I can do ${fitLbl} instead.
+
+If that works, share the brief and timeline. And if the budget opens up later, I’d love to do the full ${del}.`],
+      no: ['Say no politely', o
+        ? `Thank you so much for thinking of me 🙏
+
+Unfortunately ${inr(o)} is below my minimum of ${inr(r.low)} for ${del}, so I’ll have to pass this time.
+
+If the budget opens up in a future campaign, I’d love to collaborate. All the best with the launch!`
+        : `Thank you so much for thinking of me 🙏
+
+Unfortunately this budget doesn’t work for me right now. My minimum for ${del} is ${inr(r.low)}.
+
+If the budget opens up in a future campaign, I’d love to collaborate. All the best with the launch!`]
+    },
+    hi: {
+      first: ['Pehla reply', `${hiH} Reach out karne ke liye thanks 🙌 Collab mein pakka interest hai.
 
 ${plat} pe ${del} ke liye mera rate ${inr(r.high)} hai${handle ? ` (${handle})` : ''}.
-Mere recent numbers: ${stats}.
+Mere recent numbers: ${stats}.${kitLineH}
 
 ${ex.length ? `Isme ${ex.join(', ')} included hai. ` : 'Ad usage rights aur exclusivity ka alag se charge hoga. '}1 revision included hai.
 
 Brief, timeline aur payment terms share kar doge? Thanks!`],
-      ['counter', '2. Counter-offer', `Offer ke liye thanks${offer ? ` (${inr(offer)})` : ''}! Brand mujhe sach mein pasand hai, toh kaam karna chahunga/chahungi.
+      accept: ['Offer accept karo', `${hiH} ${del} ke liye ${inr(o)} ka offer dene ke liye thanks 🙌 Yeh mere liye done hai.
 
-Mere recent numbers (${stats}) ke hisaab se best main ${inr(counter)} kar sakta/sakti hoon.
+Lock karne se pehle confirm kar do:
+• Deliverables aur posting date
+• 1 revision included
+• Usage: ${ex.length ? ex.join(', ') + ', jaisa discuss hua' : 'sirf mere page pe organic (ads ka alag charge)'}
+• ${termsH}
 
-Budget tight hai toh scope adjust kar sakte hain — jaise ${alt === 'just the reel without stories' ? 'sirf reel, stories ke bina' : alt === 'stories instead of a reel' ? 'reel ki jagah stories' : 'chhoti integration'}. Batao kya chalega!`],
-      ['no', '3. Saying no politely', `Mujhe yaad karne ke liye bahut thanks 🙏
+Brief bhej do, main start kar deta/deti hoon!`],
+      counter: [plan.zone === 'none' ? 'Counter (agar woh kam bole)' : 'Counter-offer', plan.zone === 'none'
+        ? `Reply ke liye thanks! Brand mujhe sach mein pasand hai, toh kaam karna chahunga/chahungi.
 
-${offer ? `Abhi ${inr(offer)} mere liye work nahi karega — ` : 'Abhi yeh budget mere liye work nahi karega — '}${del} ke liye mera minimum ${inr(r.low)} hai.
+Mere recent numbers (${stats}) ke hisaab se ${del} ke liye best main ${inr(plan.counter)} kar sakta/sakti hoon.
+
+Budget tight hai toh scope adjust kar sakte hain. Batao kya chalega!`
+        : plan.zone === 'fair'
+          ? `${inr(o)} ke offer ke liye thanks! Brand mujhe sach mein pasand hai.
+
+Mere recent numbers (${stats}) aur jo included hai uske hisaab se, kya hum ${del} ${inr(plan.counter)} pe close kar sakte hain? Done ho toh main turant start kar sakta/sakti hoon.`
+          : `${inr(o)} ke offer ke liye thanks! Brand mujhe sach mein pasand hai.
+
+${del} ke liye mera minimum ${inr(r.low)} hai, toh ${inr(o)} thoda kam pad raha hai. Mere numbers (${stats}) ke hisaab se main ${inr(plan.counter)} mein kar sakta/sakti hoon.${plan.fit ? `
+
+Agar ${inr(o)} fixed budget hai, toh utne mein ${fitLblH} kar sakta/sakti hoon.` : ''}
+
+Batao kya chalega!`],
+      scope: ['Chhota deliverable offer karo', `${hiH} ${inr(o)} ke offer ke liye thanks!
+
+${del} ke liye mera rate ${inr(r.low)} se start hota hai, par ${inr(o)} mein main ${fitLblH} kar sakta/sakti hoon.
+
+Chalega toh brief aur timeline bhej do. Aage budget badhe toh full ${del} zaroor karenge.`],
+      no: ['Politely mana karo', o
+        ? `Mujhe yaad karne ke liye bahut thanks 🙏
+
+${del} ke liye mera minimum ${inr(r.low)} hai, toh ${inr(o)} mein is baar nahi ho payega.
+
+Future campaign mein budget badhe toh zaroor collab karenge. Launch ke liye all the best!`
+        : `Mujhe yaad karne ke liye bahut thanks 🙏
+
+Abhi yeh budget mere liye work nahi karega. ${del} ke liye mera minimum ${inr(r.low)} hai.
 
 Future campaign mein budget badhe toh zaroor collab karenge. Launch ke liye all the best!`]
-    ]
+    }
   };
-  let rec = 'first';
-  if (offer) rec = offer >= r.high ? 'first' : offer >= r.low * 0.75 ? 'counter' : 'no';
-  return { list: T[reply.tone], rec, offer };
+  // which messages make sense for this offer (never a "too low" reply to a fair offer)
+  const SETS = {
+    none: ['first', 'counter', 'no'],
+    above: ['accept'],
+    fair: ['counter', 'accept'],
+    low: plan.fit ? ['counter', 'scope', 'no'] : ['counter', 'no'],
+    tooLow: plan.fit ? ['scope', 'no', 'counter'] : ['no', 'counter']
+  };
+  const T = M[reply.tone] || M.en;
+  return { list: SETS[plan.zone].map((k, i) => [k, (i + 1) + '. ' + T[k][0], T[k][1]]), rec: plan.rec, offer: o, plan };
 }
 const CHECKLIST = [
   ['pay', 'Payment terms', '50% advance, or full payment within 30 days — in writing.'],
@@ -923,13 +1046,14 @@ function renderReply() {
   const r = current;
   if (!r) { view.innerHTML = emptyState('Pehle apna rate nikaalo', 'Reply messages tumhare price aur stats se auto-fill hote hain.', '#calc', 'Calculate my rate'); return; }
   view.innerHTML = `<section class="stack" style="gap:16px">
-    <div><h1 style="font-size:clamp(34px,10vw,44px)">Reply to a brand</h1><p class="muted" style="margin-top:6px">Auto-filled with ${inr(r.low)} – ${inr(r.high)} for ${esc(label.del(r))}.</p></div>
+    <div><h1 style="font-size:clamp(34px,10vw,44px)">Reply to a brand</h1><p class="muted" style="margin-top:6px">Using your last calculation: <b>${inr(r.low)} – ${inr(r.high)}</b> for ${esc(label.del(r))}. <a href="#result" style="font-weight:700">See why</a> · <button type="button" class="linkbtn" data-act="recalc">Change</button></p></div>
     <div class="card stack">
       <div class="field"><label for="rbrand">Brand name <span class="muted">(optional)</span></label><input class="input" id="rbrand" placeholder="e.g. Glow Co." value="${esc(reply.brand)}" data-rbind="brand" autocomplete="off"></div>
-      <div class="field"><label for="roffer">What did they offer? <span class="muted">(optional)</span></label><input class="input" id="roffer" inputmode="decimal" placeholder="e.g. 8K or 8000" value="${esc(reply.offer)}" data-rbind="offer" autocomplete="off"><span class="help" id="offerHint"></span></div>
+      <div class="field"><label for="roffer">What did they offer? <span class="muted">(optional)</span></label><input class="input" id="roffer" inputmode="decimal" placeholder="e.g. 12K or 12000" value="${esc(reply.offer)}" data-rbind="offer" autocomplete="off"><span class="help" id="offerHint"></span></div>
       <div class="row between"><span class="lbl">Tone</span><div class="seg" role="group" aria-label="Tone"><button type="button" data-act="tone" data-val="en" aria-pressed="${reply.tone === 'en'}">English</button><button type="button" data-act="tone" data-val="hi" aria-pressed="${reply.tone === 'hi'}">Hinglish</button></div></div>
     </div>
     <div id="tpls" class="stack" style="gap:16px"></div>
+    <div class="card row between" style="gap:12px;flex-wrap:wrap"><div><b>Attach your media kit</b><div class="small muted">Same numbers as this reply, ready in one tap.</div></div><button type="button" class="btn coral small" data-act="quickKit">${I.kit} 1-click media kit</button></div>
     <h2 style="font-size:26px;margin-top:6px">Before you say yes ✋</h2>
     <div class="checklist">${CHECKLIST.map(([k, t, d]) => `<button type="button" class="ck" role="checkbox" aria-checked="${!!checks[k]}" data-act="check" data-val="${k}"><span class="box">${I.check}</span><span><b>${t}</b><span class="small muted">${d}</span></span></button>`).join('')}</div>
   </section>`;
@@ -937,16 +1061,13 @@ function renderReply() {
 }
 function renderTpls() {
   const r = current, { list, rec, offer } = buildReplies(r);
-  const colors = { first: 'lime', counter: 'butter', no: 'pink' };
+  const colors = { first: 'lime', accept: 'lime', counter: 'butter', scope: 'sky', no: 'pink' };
   $('#tpls').innerHTML = list.map(([k, t, body]) => `<div class="card pastel tpl" style="background:var(--${colors[k]})">
     <div class="row between"><h3 style="font-size:21px">${t}</h3>${rec === k && offer ? '<span class="tag" style="background:#fff">⭐ Recommended</span>' : ''}</div>
     <pre>${esc(body)}</pre>
     <button type="button" class="btn dark small" data-act="copyTpl" data-val="${k}">${I.copy} Copy</button></div>`).join('');
-  const h = $('#offerHint'), o = num(reply.offer);
-  if (h) h.innerHTML = !reply.offer.trim() ? '' : !o ? '<span class="errmsg">Number samajh nahi aaya — try 8K or 8000</span>'
-    : o >= r.high ? '🎉 Great offer — that’s at or above your quote. Say yes (after the checklist)!'
-    : o >= r.low ? '👍 Fair zone. Counter a little higher — they usually meet you halfway.'
-    : o >= r.low * .75 ? '⚠️ Below your floor. Counter with the message below.' : '🛑 Too low. Saying no politely is totally okay.';
+  const h = $('#offerHint');
+  if (h) h.innerHTML = !reply.offer.trim() ? '' : !offer ? '<span class="errmsg">Number samajh nahi aaya — try 12K or 12000</span>' : buildReplies(r).plan.verdict;
 }
 
 /* ============================ MEDIA KIT ============================ */
@@ -956,7 +1077,9 @@ const split = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean)
 function kitRates() {
   const own = (kit.rates || []).filter(r => r && (String(r.label || '').trim() || String(r.price || '').trim()));
   if (own.length) return own;
-  return current ? [{ label: label.del(current), price: `${inr(current.low)} – ${inr(current.high)}` }] : [];
+  if (!current) return [];
+  const ps = packages(current).sort((a, b) => (b.current - a.current) || (b.high - a.high)).slice(0, 3);
+  return ps.map(p => ({ label: p.label, price: `${inr(p.low)} – ${inr(p.high)}` }));
 }
 function kitData() {
   const r = current;
@@ -1187,6 +1310,12 @@ document.addEventListener('click', e => {
     case 'back': clearTimeout(next.t); if (draft.step > 0) { draft.step--; saveDraft(); $('#view').dataset.dir = 'back'; renderCalc(); } else location.hash = 'home'; break;
     case 'recalc': draft = Object.assign(newDraft(), JSON.parse(JSON.stringify(current.draft)), { step: 0 }); saveDraft(); location.hash = 'calc'; break;
     case 'tone': reply.tone = v; LS.set('crc_reply', reply); $$('[data-act="tone"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v)); renderTpls(); break;
+    case 'quickKit': {
+      if (!current) { location.hash = 'calc'; break; }
+      kit.followers = ''; kit.avgViews = ''; kit.er = ''; saveKit();   // use the calculation's numbers
+      if (!kit.name.trim()) { location.hash = 'kit'; setTimeout(() => { const n = $('#k_name'); n && n.focus(); toast('Add your name once, then tap PNG. Everything else is filled in ✨'); }, 350); break; }
+      exportKit('png', b); break;
+    }
     case 'copyTpl': { const t = buildReplies(current).list.find(x => x[0] === v); copyText(t[2]); break; }
     case 'check': checks[v] = !checks[v]; LS.set('crc_checks', checks); b.setAttribute('aria-checked', !!checks[v]); break;
     case 'design': kit.design = v; $$('[data-act="design"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === v)); $('#tplName').textContent = tplName(v); refreshKit(); break;
@@ -1217,7 +1346,7 @@ document.addEventListener('input', e => {
     if (path[0] === 'avg') liveKnown();
     if (path[0] === 'posts') liveCalc();
     $('#stepErr') && ($('#stepErr').textContent = '');
-  } else if (t.dataset.rbind) { reply[t.dataset.rbind] = t.value; LS.set('crc_reply', reply); renderTpls(); }
+  } else if (t.dataset.rbind) { reply[t.dataset.rbind] = t.value; LS.set('crc_reply', reply); if ($('#tpls')) renderTpls(); paintVerdict(); }
   else if (t.dataset.kbind) {
     kit[t.dataset.kbind] = t.type === 'range' ? +t.value : t.value;
     if (t.id === 'k_women') $('#wv').textContent = t.value + '%';
